@@ -139,7 +139,7 @@ export default function HistoryItem({ item, onOpen, onDelete }: HistoryItemProps
           <button
             type="button"
             onClick={handleDeleteClick}
-            className={`p-2 rounded-lg cursor-pointer transition-all ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
             confirming
               ? "text-destructive bg-destructive/10 border border-destructive/30"
               : "text-muted-foreground hover:text-destructive hover:bg-destructive/10 border border-transparent"
@@ -152,11 +152,12 @@ export default function HistoryItem({ item, onOpen, onDelete }: HistoryItemProps
           }
         >
           {confirming ? (
-            <span className="text-[10px] font-mono font-bold px-0.5">
-              Confirm?
-            </span>
+            <span className="font-mono font-bold">Confirm delete?</span>
           ) : (
-            <Trash2 size={15} />
+            <>
+              <Trash2 size={14} />
+              <span>Delete</span>
+            </>
           )}
           </button>
         )}
