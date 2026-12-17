@@ -212,7 +212,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Accept", "X-Request-ID"],
     expose_headers=["X-Request-ID"],
 )
@@ -543,6 +543,32 @@ def research_history(
             for job in jobs
         ]
     )
+
+
+@app.delete(
+    "/research/history/{job_id}",
+    status_code=204,
+    response_class=Response,
+    summary="Delete a research history item",
+    description=(
+        "Permanently deletes one of the authenticated user's research jobs. "
+        "Jobs owned by another user and nonexistent jobs both return ``404``."
+    ),
+    responses={
+        204: {"description": "Research history item deleted."},
+        401: {"description": "Not authenticated."},
+        404: {"description": "Job not found."},
+        500: {"description": "Internal server error."},
+    },
+)
+def delete_research_history_item(
+    job_id: str,
+    current_user_id: Annotated[UUID, Depends(get_current_user_id)],
+) -> Response:
+    """Delete a job from only the authenticated user's research history."""
+    if not store.delete(job_id, user_id=current_user_id):
+        raise HTTPException(status_code=404, detail="job not found")
+    return Response(status_code=204)
 
 
 @app.get(

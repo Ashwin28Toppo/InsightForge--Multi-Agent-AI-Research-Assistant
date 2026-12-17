@@ -952,6 +952,19 @@ def test_cors_preflight_for_post_research():
     assert "POST" in response.headers.get("access-control-allow-methods", "")
 
 
+def test_cors_preflight_for_delete_research_history():
+    response = client.options(
+        "/research/history/some-job",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "DELETE",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert "DELETE" in response.headers.get("access-control-allow-methods", "")
+
+
 def test_cors_sse_stream_allowed(monkeypatch):
     async def fake_streaming(query, on_step=None):
         for step in ALL_STAGES:
@@ -1255,6 +1268,7 @@ def test_openapi_lists_all_endpoints_and_methods():
         "/health",
         "/research",
         "/research/history",
+        "/research/history/{job_id}",
         "/research/{job_id}",
         "/research/{job_id}/progress",
         "/research/{job_id}/stream",
@@ -1266,6 +1280,7 @@ def test_openapi_lists_all_endpoints_and_methods():
     assert list(spec["paths"]["/health"]) == ["get"]
     assert list(spec["paths"]["/research"]) == ["post"]
     assert list(spec["paths"]["/research/history"]) == ["get"]
+    assert list(spec["paths"]["/research/history/{job_id}"]) == ["delete"]
     assert list(spec["paths"]["/research/{job_id}"]) == ["get"]
     assert list(spec["paths"]["/research/{job_id}/progress"]) == ["get"]
     assert list(spec["paths"]["/research/{job_id}/stream"]) == ["get"]

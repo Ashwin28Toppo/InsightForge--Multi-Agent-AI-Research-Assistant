@@ -8,7 +8,10 @@ import EmptyState from "@/components/feedback/EmptyState";
 import Skeleton from "@/components/feedback/Skeleton";
 import AuthGate from "@/components/auth/AuthGate";
 import { History, Search, RefreshCw } from "lucide-react";
-import { getResearchHistory } from "@/lib/api/research";
+import {
+  deleteResearchHistoryItem,
+  getResearchHistory,
+} from "@/lib/api/research";
 import { apiErrorMessage } from "@/lib/utils/errors";
 import type { ResearchHistoryItem } from "@/lib/types/api";
 
@@ -46,6 +49,7 @@ function HistoryContent() {
   const router = useRouter();
   const [items, setItems] = useState<HistoryItemView[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
@@ -59,6 +63,18 @@ function HistoryContent() {
       setLoadError(apiErrorMessage(err));
     }
   }, []);
+
+  const handleDelete = async (jobId: string) => {
+    setDeleteError(null);
+    try {
+      await deleteResearchHistoryItem(jobId);
+      setItems((current) =>
+        current?.filter((item) => item.jobId !== jobId) ?? current
+      );
+    } catch (err) {
+      setDeleteError(apiErrorMessage(err));
+    }
+  };
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch must reset loading state; same pattern as the rest of the app
@@ -136,6 +152,12 @@ function HistoryContent() {
         </div>
       </div>
 
+      {deleteError && (
+        <p className="text-xs text-destructive" role="alert">
+          Could not delete research history item: {deleteError}
+        </p>
+      )}
+
       {items === null && !loadError ? (
         <div className="bg-card border border-border rounded-xl p-5 space-y-4" aria-busy="true">
           <Skeleton lines={2} />
@@ -166,6 +188,7 @@ function HistoryContent() {
               key={item.jobId}
               item={item}
               onOpen={(jobId) => router.push(`/history/${jobId}`)}
+              onDelete={handleDelete}
             />
           ))}
         </div>

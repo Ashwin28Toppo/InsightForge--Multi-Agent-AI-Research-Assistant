@@ -45,3 +45,10 @@ export function getResearchHistory(
 ): Promise<ResearchHistoryResponse> {
   return apiFetch<ResearchHistoryResponse>("/research/history", { signal });
 }
+
+export function deleteResearchHistoryItem(jobId: string): Promise<void> {
+  return apiFetch<void>(
+    `/research/history/${encodeURIComponent(jobId)}`,
+    { method: "DELETE" }
+  );
+}

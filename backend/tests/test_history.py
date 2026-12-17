@@ -134,11 +134,41 @@ def test_history_hides_other_users_jobs(monkeypatch):
     assert [job["job_id"] for job in resp.json()["jobs"]] == ["mine-1"]
 
 
+def test_delete_history_removes_only_the_authenticated_users_job(monkeypatch):
+    store = _fresh_store(monkeypatch)
+    _seed(store, "mine-1", "my query")
+    _seed(store, "theirs-1", "their query", user_id=OTHER_USER_ID)
+
+    resp = client.delete("/research/history/mine-1")
+
+    assert resp.status_code == 204
+    assert store.get("mine-1", user_id=TEST_USER_ID) is None
+    assert store.get("theirs-1", user_id=OTHER_USER_ID) is not None
+    assert client.get("/research/history").json() == {"jobs": []}
+
+
+def test_delete_history_hides_jobs_owned_by_another_user(monkeypatch):
+    store = _fresh_store(monkeypatch)
+    _seed(store, "theirs-1", "their query", user_id=OTHER_USER_ID)
+
+    resp = client.delete("/research/history/theirs-1")
+
+    assert resp.status_code == 404
+    assert resp.json() == {"detail": "job not found"}
+    assert store.get("theirs-1", user_id=OTHER_USER_ID) is not None
+
+
 # ── Authentication ──────────────────────────────────────────────────────────
 
 
 def test_history_requires_authentication():
     resp = anon_client.get("/research/history")
+
+    assert resp.status_code == 401
+
+
+def test_delete_history_requires_authentication():
+    resp = anon_client.delete("/research/history/some-job")
 
     assert resp.status_code == 401
 

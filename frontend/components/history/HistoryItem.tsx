@@ -46,6 +46,7 @@ export default function HistoryItem({ item, onOpen, onDelete }: HistoryItemProps
       return;
     }
     if (confirmTimer.current) clearTimeout(confirmTimer.current);
+    setConfirming(false);
     onDelete(item.jobId);
   };
 
@@ -58,6 +59,7 @@ export default function HistoryItem({ item, onOpen, onDelete }: HistoryItemProps
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onOpen(item.jobId);
