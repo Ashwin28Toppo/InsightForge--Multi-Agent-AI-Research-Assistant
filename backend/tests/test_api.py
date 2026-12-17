@@ -240,6 +240,29 @@ def test_research_returns_202_and_runs_async_pipeline(monkeypatch):
     assert status.json()["status"] == "completed"
 
 
+def test_new_research_preserves_previous_owned_history(monkeypatch):
+    monkeypatch.setattr(api, "_run_job", lambda job_id, query: None)
+    previous_job_id = str(uuid.uuid4())
+    api.store.create(
+        job_id=previous_job_id,
+        query="previous research",
+        user_id=TEST_USER_ID,
+        status="completed",
+        result={"report": "previous report"},
+        updated_at=api.store.now_fn()
+        - timedelta(seconds=settings.job_ttl_seconds + 1),
+    )
+
+    response = client.post("/research", json={"query": "new research"})
+
+    assert response.status_code == 202
+    previous = client.get(f"/research/{previous_job_id}")
+    assert previous.status_code == 200
+    assert previous.json()["result"]["report"] == "previous report"
+    history = client.get("/research/history")
+    assert previous_job_id in {job["job_id"] for job in history.json()["jobs"]}
+
+
 @pytest.mark.parametrize("payload", [{"query": ""}, {"query": "   "}])
 def test_research_blank_query_rejected(payload):
     response = client.post("/research", json=payload)
@@ -462,14 +485,19 @@ ALL_STAGES = [
 ]
 
 
-def _seed_job(status="queued", current_step=None, completed_steps=None, error=None):
-    """Insert a job directly through the job store (offline), owned by the
-    authenticated test user."""
+def _seed_job(
+    status="queued",
+    current_step=None,
+    completed_steps=None,
+    error=None,
+    user_id=TEST_USER_ID,
+):
+    """Insert a job directly through the job store (offline)."""
     job_id = str(uuid.uuid4())
     api.store.create(
         job_id=job_id,
         query="q",
-        user_id=TEST_USER_ID,
+        user_id=user_id,
         status=status,
         error=error,
         current_step=current_step,
@@ -765,7 +793,7 @@ def test_updated_at_tracks_failure_transition(monkeypatch):
 
 
 def test_cleanup_removes_expired_completed():
-    job_id = _seed_job(status="completed")
+    job_id = _seed_job(status="completed", user_id=None)
     _backdate_job(job_id, 7200)  # 2 hours > 3600s TTL
 
     api._cleanup_expired_jobs()
@@ -774,7 +802,7 @@ def test_cleanup_removes_expired_completed():
 
 
 def test_cleanup_removes_expired_failed():
-    job_id = _seed_job(status="failed", error="RuntimeError: x")
+    job_id = _seed_job(status="failed", error="RuntimeError: x", user_id=None)
     _backdate_job(job_id, 7200)
 
     api._cleanup_expired_jobs()
@@ -812,34 +840,34 @@ def test_cleanup_keeps_fresh_completed_and_failed():
     assert api.store.get(fresh_failed) is not None
 
 
-def test_expired_job_status_returns_404():
+def test_old_owned_job_status_remains_available():
     job_id = _seed_job(status="completed")
     _backdate_job(job_id, 7200)
 
     response = client.get(f"/research/{job_id}")
 
-    assert response.status_code == 404
-    assert response.json() == {"detail": "job not found"}
+    assert response.status_code == 200
+    assert response.json()["status"] == "completed"
 
 
-def test_expired_job_progress_returns_404():
+def test_old_owned_job_progress_remains_available():
     job_id = _seed_job(status="completed")
     _backdate_job(job_id, 7200)
 
     response = client.get(f"/research/{job_id}/progress")
 
-    assert response.status_code == 404
-    assert response.json() == {"detail": "job not found"}
+    assert response.status_code == 200
+    assert response.json()["status"] == "completed"
 
 
-def test_expired_job_stream_returns_404():
+def test_old_owned_job_stream_remains_available():
     job_id = _seed_job(status="completed")
     _backdate_job(job_id, 7200)
 
     response = client.get(f"/research/{job_id}/stream")
 
-    assert response.status_code == 404
-    assert response.json() == {"detail": "job not found"}
+    assert response.status_code == 200
+    assert "event: completed" in response.text
 
 
 def test_cleanup_does_not_execute_pipeline(monkeypatch):
@@ -851,7 +879,7 @@ def test_cleanup_does_not_execute_pipeline(monkeypatch):
 
     monkeypatch.setattr(api, "arun_research_pipeline_streaming", fake_streaming)
 
-    job_id = _seed_job(status="completed")
+    job_id = _seed_job(status="completed", user_id=None)
     _backdate_job(job_id, 7200)
     api._cleanup_expired_jobs()
 
@@ -863,7 +891,7 @@ def test_cleanup_is_safe_with_the_lock():
     completed_ids = []
     active_ids = []
     for _ in range(5):
-        completed_ids.append(_seed_job(status="completed"))
+        completed_ids.append(_seed_job(status="completed", user_id=None))
         active_ids.append(_seed_job(status="queued"))
     for job_id in completed_ids:
         _backdate_job(job_id, 7200)

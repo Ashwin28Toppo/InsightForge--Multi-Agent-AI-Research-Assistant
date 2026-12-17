@@ -340,6 +340,12 @@ def test_cleanup_removes_expired_terminal_jobs():
     store = make_store(clock)
     store.create(job_id="old-completed", query="q", status="completed")
     store.create(job_id="old-failed", query="q", status="failed", error="e")
+    store.create(
+        job_id="owned-completed",
+        query="q",
+        user_id=USER_A,
+        status="completed",
+    )
     clock[0] += timedelta(seconds=7200)  # 2h > 3600s TTL
 
     removed = store.cleanup_expired(3600, now=clock[0])
@@ -347,6 +353,7 @@ def test_cleanup_removes_expired_terminal_jobs():
     assert removed == 2
     assert store.get("old-completed") is None
     assert store.get("old-failed") is None
+    assert store.get("owned-completed", user_id=USER_A) is not None
 
 
 def test_cleanup_keeps_fresh_terminal_jobs():

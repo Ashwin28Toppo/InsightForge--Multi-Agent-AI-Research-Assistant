@@ -29,8 +29,8 @@ Communicates with the FastAPI backend over HTTP and Server-Sent Events (SSE) for
 |---|---|
 | `/` | Landing â€” research composer, pipeline overview, recent inquiries |
 | `/research/[jobId]` | Research workspace â€” live progress, report, and error states |
-| `/history` | Research history (localStorage) |
-| `/history/[jobId]` | Archived snapshot detail |
+| `/history` | Authenticated, per-user research history from the backend |
+| `/history/[jobId]` | Archived research detail |
 
 ## Project Structure
 
@@ -76,4 +76,4 @@ Key integration points:
 | `lib/sse/research-stream.ts` | Native `EventSource` client with exponential backoff reconnection; never creates a new job on reconnect |
 | `hooks/useResearchStream.ts` | SSE + polling fallback (polling only when stream is not open); stops at terminal states or 404 |
 | `hooks/useResearchJob.ts` | Status/result fetch with `refresh()`; result normalized by `lib/utils/normalize.ts` |
-| `lib/history/store.ts` | localStorage history â€” written on job completion, read by `/history` and the home page |
+| `lib/history/store.ts` | localStorage snapshots written on job completion and used for the home page's recent inquiries; `/history` loads the authenticated server-side archive |

@@ -99,8 +99,8 @@ class Settings(BaseSettings):
             "http://127.0.0.1:3001",
         ]
     )
-    # How long terminal (completed/failed) jobs remain queryable before they
-    # are cleaned up from the in-memory store.
+    # How long unowned terminal jobs remain queryable before cleanup. Owned
+    # jobs are retained as authenticated research history.
     job_ttl_seconds: int = 3600
 
     # ── Database (Phase 2F Step 2) ────────────────────────────────────────

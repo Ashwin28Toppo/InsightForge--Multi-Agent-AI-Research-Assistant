@@ -315,6 +315,7 @@ class PostgresJobStore(JobStore):
     ) -> int:
         cutoff = self._now(now) - timedelta(seconds=ttl_seconds)
         stmt = delete(ResearchJob).where(
+            ResearchJob.user_id.is_(None),
             ResearchJob.status.in_(("completed", "failed")),
             ResearchJob.updated_at < cutoff,
         )

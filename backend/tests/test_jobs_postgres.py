@@ -164,27 +164,38 @@ def test_delete_is_owner_scoped(store):
 
 
 def test_cleanup_expired_only_removes_old_terminal(store):
-    old_completed = store.create(JOB_1, "q", user_id=USER_A, status="completed")
+    old_completed = store.create(JOB_1, "q", status="completed")
     old_queued = store.create(
-        "22222222-2222-4222-8222-222222222222", "q", user_id=USER_A, status="queued"
+        "22222222-2222-4222-8222-222222222222", "q", status="queued"
     )
     old_failed = store.create(
         "33333333-3333-4333-8333-333333333333",
         "q",
-        user_id=USER_A,
         status="failed",
         error="e",
     )
+    owned_completed = store.create(
+        "44444444-4444-4444-8444-444444444444",
+        "q",
+        user_id=USER_A,
+        status="completed",
+    )
     now = datetime.now(timezone.utc)
-    for job_id in (old_completed.job_id, old_queued.job_id, old_failed.job_id):
-        store.update(job_id, user_id=USER_A, updated_at=now - timedelta(hours=2))
+    for job_id in (
+        old_completed.job_id,
+        old_queued.job_id,
+        old_failed.job_id,
+        owned_completed.job_id,
+    ):
+        store.update(job_id, updated_at=now - timedelta(hours=2))
 
     removed = store.cleanup_expired(3600, now=now)
 
     assert removed == 2
-    assert store.get(old_completed.job_id, user_id=USER_A) is None
-    assert store.get(old_failed.job_id, user_id=USER_A) is None
-    assert store.get(old_queued.job_id, user_id=USER_A) is not None
+    assert store.get(old_completed.job_id) is None
+    assert store.get(old_failed.job_id) is None
+    assert store.get(old_queued.job_id) is not None
+    assert store.get(owned_completed.job_id, user_id=USER_A) is not None
 
 
 # ── Persistence across restarts ──────────────────────────────────────────────

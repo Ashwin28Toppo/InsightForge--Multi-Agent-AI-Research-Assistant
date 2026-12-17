@@ -248,10 +248,11 @@ _POLL_INTERVAL_SECONDS = 0.5
 
 
 def _cleanup_expired_jobs() -> None:
-    """Remove terminal jobs older than ``settings.job_ttl_seconds``.
+    """Remove expired terminal jobs that are not part of user history.
 
-    Only ``completed``/``failed`` jobs are ever deleted; ``queued`` and
-    ``running`` jobs are never touched. Delegates to the job store (one atomic
+    The store retains owned jobs indefinitely for authenticated research
+    history. Only unowned ``completed``/``failed`` jobs are eligible; queued
+    and running jobs are never touched. Delegates to the job store (one atomic
     sweep), is idempotent, and never executes the pipeline.
     """
     store.cleanup_expired(settings.job_ttl_seconds)

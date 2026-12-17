@@ -148,9 +148,10 @@ class JobStore(ABC):
 
     @abstractmethod
     def cleanup_expired(self, ttl_seconds: int, now: datetime | None = None) -> int:
-        """Remove terminal jobs older than ``ttl_seconds``; return count removed.
+        """Remove expired terminal jobs without an owner; return count removed.
 
-        ``queued`` and ``running`` jobs are never removed.
+        Owned jobs are retained as user research history. ``queued`` and
+        ``running`` jobs are never removed.
         """
 
     # ── Lifecycle transitions used by the background worker ────────────────
@@ -293,7 +294,8 @@ class InMemoryJobStore(JobStore):
             expired = [
                 job_id
                 for job_id, record in self._jobs.items()
-                if record.status in ("completed", "failed")
+                if record.user_id is None
+                and record.status in ("completed", "failed")
                 and record.updated_at is not None
                 and (ts - record.updated_at).total_seconds() > ttl_seconds
             ]
